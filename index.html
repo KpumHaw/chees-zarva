@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Онлайн шахи</title>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body{
+ background:#121212;
+ color:white;
+ font-family:Arial;
+ text-align:center;
+}
+
+#board{
+ width:min(90vw,520px);
+ height:min(90vw,520px);
+ margin:20px auto;
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+}
+
+.cell{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ font-size:min(8vw,52px);
+}
+
+.light{background:#f0d9b5}
+.dark{background:#b58863}
+
+.hint{background:#7faaff!important}
+</style>
+</head>
+
+<body>
+
+<h2>♟️ Онлайн шахи</h2>
+
+<input id="room" placeholder="Код кімнати">
+<button onclick="join()">Увійти</button>
+
+<div id="board"></div>
+
+<script>
+/* 🔥 FIREBASE */
+const firebaseConfig = {
+  apiKey: "ВСТАВ_СВІЙ",
+  authDomain: "ВСТАВ_СВІЙ",
+  databaseURL: "ВСТАВ_СВІЙ",
+  projectId: "ВСТАВ_СВІЙ"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+/* ♟️ ФІГУРИ */
+const P={
+ r:"♜",n:"♞",b:"♝",q:"♛",k:"♚",p:"♟",
+ R:"♖",N:"♘",B:"♗",Q:"♕",K:"♔",P:"♙"
+};
+
+let roomId="";
+let turn="white";
+
+let board=[
+"rnbqkbnr",
+"pppppppp",
+"........",
+"........",
+"........",
+"........",
+"PPPPPPPP",
+"RNBQKBNR"
+];
+
+const B=document.getElementById("board");
+
+function join(){
+ roomId=room.value;
+ if(!roomId) return alert("Введи код");
+ db.ref("rooms/"+roomId).set({board,turn});
+ listen();
+ draw();
+}
+
+function listen(){
+ db.ref("rooms/"+roomId).on("value",s=>{
+  if(!s.val()) return;
+  board=s.val().board;
+  turn=s.val().turn;
+  draw();
+ });
+}
+
+function draw(){
+ B.innerHTML="";
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  let d=document.createElement("div");
+  d.className="cell "+((r+c)%2?"dark":"light");
+  let ch=board[r][c];
+  if(ch!=".") d.textContent=P[ch];
+  d.onclick=()=>click(r,c);
+  B.appendChild(d);
+ }
+}
+
+let sel=null, hints=[];
+
+function click(r,c){
+ let ch=board[r][c];
+ if(sel){
+  if(hints.includes(r*8+c)) move(r,c);
+  clear();
+  sel=null;
+ } else if(ch!="." && mine(ch)){
+  sel={r,c};
+  show(r,c);
+ }
+}
+
+function mine(ch){
+ return turn==="white"?ch===ch.toUpperCase():ch===ch.toLowerCase();
+}
+
+function move(r,c){
+ let {r:sr,c:sc}=sel;
+ board[r]=rep(board[r],c,board[sr][sc]);
+ board[sr]=rep(board[sr],sc,".");
+ turn=turn==="white"?"black":"white";
+ db.ref("rooms/"+roomId).set({board,turn});
+}
+
+function rep(s,i,ch){return s.slice(0,i)+ch+s.slice(i+1);}
+
+/* ♟️ ПІШАК — ПРАВИЛЬНО */
+function show(r,c){
+ clear();
+ let ch=board[r][c].toLowerCase();
+ let dir=turn==="white"?-1:1;
+
+ if(ch==="p"){
+  if(board[r+dir]?.[c]===".") add(r+dir,c);
+  if(board[r+dir]?.[c-1] && board[r+dir][c-1]!="." && !mine(board[r+dir][c-1])) add(r+dir,c-1);
+  if(board[r+dir]?.[c+1] && board[r+dir][c+1]!="." && !mine(board[r+dir][c+1])) add(r+dir,c+1);
+ }
+}
+
+function add(r,c){
+ if(r<0||c<0||r>7||c>7) return;
+ hints.push(r*8+c);
+ B.children[r*8+c].classList.add("hint");
+}
+
+function clear(){
+ hints.forEach(i=>B.children[i].classList.remove("hint"));
+ hints=[];
+}
+</script>
+
+</body>
+</html>
